@@ -12,6 +12,20 @@
       "icon": "globe",
       "script": "mangadex/source.js",
       "imageHeaders": {}
+    },
+    {
+      "id": "desu",
+      "name": "Desu",
+      "version": 1,
+      "lang": "ru",
+      "type": "manga",
+      "nsfw": true,
+      "description": "Русский каталог манги и манхвы · desu.uno",
+      "icon": "books.vertical",
+      "script": "desu/source.js",
+      "imageHeaders": {
+        "Referer": "https://desu.uno/"
+      }
     }
   ]
 }

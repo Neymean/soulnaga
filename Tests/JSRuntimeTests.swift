@@ -133,4 +133,36 @@ final class JSRuntimeTests: XCTestCase {
 
         XCTAssertEqual(results, ["A", "B", "C"])
     }
+    func testHTMLSelectAndNestedSelection() async throws {
+        let script = """
+        globalThis.source = {
+          async browse() {
+            const page = '<div><ul><li class="item" data-id="1"><a href="/a">Первый</a> <b>x</b></li><li class="item" data-id="2"><a href="/b">Второй</a></li></ul></div>';
+            const doc = html.parse(page);
+            const items = doc.select('li.item').map(li => ({
+              id: li.attr('data-id'),
+              title: li.selectFirst('a').text + '|' + li.selectFirst('a').attr('href') + '|' + (li.selectFirst('i') === null),
+            }));
+            const none = html.selectFirst(page, '.missing');
+            return { items, hasMore: none === null };
+          },
+        };
+        """
+        let source = try JSSource(manifest: manifest, script: script, transport: FakeTransport([]), envProvider: { [:] })
+
+        let result = try await source.browse(query: nil, page: 0)
+
+        XCTAssertEqual(result.items.map(\.id), ["1", "2"])
+        XCTAssertEqual(result.items.map(\.title), ["Первый|/a|true", "Второй|/b|true"])
+        XCTAssertTrue(result.hasMore)
+    }
+
+    func testSleepResolves() async throws {
+        let script = """
+        globalThis.source = { async browse() { const t = Date.now(); await sleep(50); return { items: [{ id: String(Date.now() - t >= 40), title: 't' }] }; } };
+        """
+        let source = try JSSource(manifest: manifest, script: script, transport: FakeTransport([]), envProvider: { [:] })
+        let result = try await source.browse(query: nil, page: 0)
+        XCTAssertEqual(result.items.first?.id, "true")
+    }
 }

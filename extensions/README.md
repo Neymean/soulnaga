@@ -59,11 +59,16 @@ globalThis.source = {
 | `http.get(url, headers)` | GET-запрос |
 | `http.getJSON(url, headers)` | GET с разбором JSON; при статусе не 2xx бросает ошибку |
 | `http.postJSON(url, body, headers)` | POST с JSON (подходит для GraphQL) |
+| `http.postForm(url, fields, headers)` | POST формы (`application/x-www-form-urlencoded`) |
+| `html.select(htmlString, 'css')` | Список элементов: `.text`, `.html`, `.attr(name)`, `.select()`, `.selectFirst()` |
+| `html.selectFirst(htmlString, 'css')` | Первый элемент или `null` |
+| `html.parse(htmlString)` | Документ с методами `select` / `selectFirst` |
+| `sleep(ms)` | Пауза (для ограничения частоты запросов) |
 | `buildQuery({ a: 1, 'b[]': ['x', 'y'] })` | Собирает строку запроса `a=1&b%5B%5D=x&b%5B%5D=y` |
 | `env` | Настройки пользователя: `languages`, `showAdult`, `dataSaver`, `appVersion` |
 | `console.log(...)` | Пишет в лог Xcode |
 
-Скрипт работает в изолированной среде JavaScriptCore. У него нет доступа к файлам, DOM, `fetch`, `setTimeout`, а сеть доступна только через `http`.
+Скрипт работает в изолированной среде JavaScriptCore. У него нет доступа к файлам, DOM, `fetch` и `setTimeout`. Сеть доступна только через `http`, разбор HTML — через `html` (SwiftSoup, CSS-селекторы как в Jsoup).
 Ошибку можно бросить обычным `throw new Error('текст')`, и пользователь увидит этот текст.
 
 ## Проверка

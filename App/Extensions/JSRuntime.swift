@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import SwiftSoup
 
 /// Транспорт для сетевых запросов расширений (в тестах подменяется фейком).
 protocol HTTPTransport {
@@ -37,6 +38,9 @@ final class JSRuntime {
     private let context: JSContext
     private let transport: HTTPTransport
     private var lastException: String?
+    /// Последний разобранный HTML — чтобы не парсить одну страницу заново на каждый select.
+    private var cachedHTMLSource: String?
+    private var cachedHTMLDocument: SwiftSoup.Document?
 
     init(name: String, script: String, transport: HTTPTransport) throws {
         self.name = name
@@ -76,6 +80,15 @@ final class JSRuntime {
         }
         native.setObject(unsafeBitCast(log, to: AnyObject.self), forKeyedSubscript: "log" as NSString)
         native.setObject(unsafeBitCast(request, to: AnyObject.self), forKeyedSubscript: "request" as NSString)
+
+        let sleep: @convention(block) (Double) -> JSValue? = { [weak self] milliseconds in
+            self?.nativeSleep(milliseconds)
+        }
+        let htmlSelect: @convention(block) (String, String, Bool) -> String = { [weak self] source, selector, firstOnly in
+            self?.htmlSelect(source: source, selector: selector, firstOnly: firstOnly) ?? "[]"
+        }
+        native.setObject(unsafeBitCast(sleep, to: AnyObject.self), forKeyedSubscript: "sleep" as NSString)
+        native.setObject(unsafeBitCast(htmlSelect, to: AnyObject.self), forKeyedSubscript: "htmlSelect" as NSString)
         context.setObject(native, forKeyedSubscript: "__native" as NSString)
 
         try evaluate(Self.prelude, file: "prelude.js")
@@ -207,6 +220,49 @@ final class JSRuntime {
         }
     }
 
+    private func nativeSleep(_ milliseconds: Double) -> JSValue? {
+        let queue = self.queue
+        return JSValue(newPromiseIn: context) { resolve, _ in
+            let delay = max(0, min(milliseconds, 60_000)) / 1000
+            queue.asyncAfter(deadline: .now() + delay) { resolve?.call(withArguments: []) }
+        }
+    }
+
+    // MARK: - HTML
+
+    /// CSS-селектор по HTML. Возвращает JSON-массив элементов: text, ownText, html (outer), inner, attrs.
+    private func htmlSelect(source: String, selector: String, firstOnly: Bool) -> String {
+        do {
+            let document: SwiftSoup.Document
+            if let cached = cachedHTMLDocument, cachedHTMLSource == source {
+                document = cached
+            } else {
+                document = try SwiftSoup.parse(source)
+                cachedHTMLSource = source
+                cachedHTMLDocument = document
+            }
+
+            var result: [[String: Any]] = []
+            for element in try document.select(selector).array() {
+                var attrs: [String: String] = [:]
+                for attribute in element.getAttributes()?.asList() ?? [] {
+                    attrs[attribute.getKey()] = attribute.getValue()
+                }
+                result.append([
+                    "text": try element.text(),
+                    "ownText": element.ownText(),
+                    "html": try element.outerHtml(),
+                    "inner": try element.html(),
+                    "attrs": attrs,
+                ])
+                if firstOnly { break }
+            }
+            return try Self.jsonString(result)
+        } catch {
+            return (try? Self.jsonString(["error": "Ошибка разбора HTML (\(selector)): \(error)"])) ?? "[]"
+        }
+    }
+
     static func jsonString(_ object: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
         return String(decoding: data, as: UTF8.self)
@@ -253,6 +309,14 @@ final class JSRuntime {
         if (!res.ok) throw new HttpError(res.status, url);
         return res.json();
       },
+      async postForm(url, fields, headers) {
+        return http.request({
+          url: url,
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, headers || {}),
+          body: buildQuery(fields)
+        });
+      },
       async postJSON(url, body, headers) {
         const res = await http.request({
           url: url,
@@ -278,6 +342,45 @@ final class JSRuntime {
       }
       return parts.join('&');
     }
+
+    function sleep(ms) {
+      return __native.sleep(ms);
+    }
+
+    function __wrapElement(raw) {
+      if (!raw) return null;
+      return {
+        text: raw.text,
+        ownText: raw.ownText,
+        html: raw.html,
+        innerHtml: raw.inner,
+        attrs: raw.attrs,
+        attr(name) {
+          const v = raw.attrs[name];
+          return v === undefined ? (raw.attrs[String(name).toLowerCase()] ?? null) : v;
+        },
+        select(selector) { return html.select(raw.html, selector); },
+        selectFirst(selector) { return html.selectFirst(raw.html, selector); },
+      };
+    }
+
+    function __htmlQuery(source, selector, firstOnly) {
+      const parsed = JSON.parse(__native.htmlSelect(String(source || ''), selector, firstOnly));
+      if (!Array.isArray(parsed)) throw new Error(parsed.error || 'Ошибка разбора HTML');
+      return parsed.map(__wrapElement);
+    }
+
+    /// html.select(htmlString, 'css') → [element]; element: text, attr(name), html, select(), selectFirst()
+    const html = {
+      select(source, selector) { return __htmlQuery(source, selector, false); },
+      selectFirst(source, selector) { return __htmlQuery(source, selector, true)[0] || null; },
+      parse(source) {
+        return {
+          select(selector) { return html.select(source, selector); },
+          selectFirst(selector) { return html.selectFirst(source, selector); },
+        };
+      },
+    };
 
     var env = {};
 
