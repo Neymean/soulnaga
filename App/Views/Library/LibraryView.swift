@@ -53,7 +53,7 @@ struct LibraryView: View {
                     LazyVGrid(columns: mangaGridColumns, spacing: 16) {
                         ForEach(sortedItems) { item in
                             NavigationLink(value: MangaRoute(sourceID: item.sourceID, manga: item.summary)) {
-                                MangaGridCell(title: item.title, coverURL: item.resolvedCoverURL)
+                                MangaGridCell(title: item.title, coverURL: item.resolvedCoverURL, sourceID: item.sourceID)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {

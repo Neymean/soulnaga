@@ -22,7 +22,7 @@ struct HistoryView: View {
                     ForEach(latestPerManga) { item in
                         NavigationLink(value: MangaRoute(sourceID: item.sourceID, manga: item.mangaSummary)) {
                             HStack(spacing: 12) {
-                                CoverImage(url: item.mangaSummary.coverURL)
+                                CoverImage(url: item.mangaSummary.coverURL, sourceID: item.sourceID)
                                     .frame(width: 48)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(item.mangaTitle)

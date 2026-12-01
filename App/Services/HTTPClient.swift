@@ -30,7 +30,11 @@ final class HTTPClient {
     }
 
     func data(from url: URL) async throws -> Data {
-        let (data, response) = try await session.data(from: url)
+        try await data(for: URLRequest(url: url))
+    }
+
+    func data(for request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw HTTPError.badStatus(http.statusCode)
         }

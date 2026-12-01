@@ -108,7 +108,11 @@ final class LocalSource: MangaSource {
         return chapters.reversed()
     }
 
-    func pages(for chapter: Chapter) async throws -> [URL] {
+    func pages(for chapter: Chapter) async throws -> [PageRef] {
+        try localPages(for: chapter).map { PageRef(url: $0) }
+    }
+
+    private func localPages(for chapter: Chapter) throws -> [URL] {
         let url = root.appendingPathComponent(chapter.id)
         guard fm.fileExists(atPath: url.path) else { throw SourceError.notFound }
 

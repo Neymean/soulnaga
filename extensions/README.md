@@ -1,0 +1,72 @@
+# Расширения SoulNaga
+
+Расширение — это JavaScript-файл, который учит приложение работать с конкретным сайтом.
+Эта папка одновременно:
+- вшита в приложение: расширения отсюда ставятся автоматически;
+- служит **репозиторием**. Его можно добавить в приложении по ссылке на `index.json`, например
+  `https://raw.githubusercontent.com/<user>/soulnaga/<branch>/extensions/index.json`.
+
+## index.json
+
+```json
+{
+  "name": "Название репозитория",
+  "extensions": [
+    {
+      "id": "mysite",              // латиница, цифры, . _ -
+      "name": "MySite",
+      "version": 1,                // увеличивайте при каждом изменении — так приложение увидит обновление
+      "lang": "ru",                // или "multi"
+      "type": "manga",
+      "nsfw": false,
+      "description": "Короткое описание",
+      "icon": "book",              // имя SF Symbol
+      "script": "mysite/source.js",// путь относительно index.json
+      "imageHeaders": { "Referer": "https://mysite.example/" }
+    }
+  ]
+}
+```
+
+## Что должен объявить скрипт
+
+```js
+globalThis.source = {
+  // query — строка или null (null = популярное), page — с 0
+  async browse({ query, page }) {
+    return { items: [{ id, title, cover }], hasMore: true };
+  },
+  // manga = { id, title, cover }
+  async details(manga) {
+    return { title, cover, description, authors: [], status: 'ongoing', tags: [] };
+    // status: ongoing | completed | hiatus | cancelled
+  },
+  async chapters(manga) {
+    return [{ id, number: 12.5, volume: '2', title, lang: 'ru', scanlator, date: 1700000000000 /* мс */ }];
+  },
+  // chapter = { id, mangaId, number }
+  async pages(chapter) {
+    return ['https://…/1.jpg', { url: 'https://…/2.jpg', headers: { Referer: '…' } }];
+  },
+};
+```
+
+## Что доступно скрипту
+
+| API | Описание |
+|---|---|
+| `http.request({ url, method, headers, body })` | Запрос. Возвращает `{ status, ok, url, headers, body, json() }` |
+| `http.get(url, headers)` | GET-запрос |
+| `http.getJSON(url, headers)` | GET с разбором JSON; при статусе не 2xx бросает ошибку |
+| `http.postJSON(url, body, headers)` | POST с JSON (подходит для GraphQL) |
+| `buildQuery({ a: 1, 'b[]': ['x', 'y'] })` | Собирает строку запроса `a=1&b%5B%5D=x&b%5B%5D=y` |
+| `env` | Настройки пользователя: `languages`, `showAdult`, `dataSaver`, `appVersion` |
+| `console.log(...)` | Пишет в лог Xcode |
+
+Скрипт работает в изолированной среде JavaScriptCore. У него нет доступа к файлам, DOM, `fetch`, `setTimeout`, а сеть доступна только через `http`.
+Ошибку можно бросить обычным `throw new Error('текст')`, и пользователь увидит этот текст.
+
+## Проверка
+
+Чтобы расширение проверялось на CI, добавьте тест в `Tests/` по образцу `MangaDexExtensionTests.swift`:
+скрипт запускается на заранее сохранённых ответах сервера, без сети.

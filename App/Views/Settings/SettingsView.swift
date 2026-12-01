@@ -29,12 +29,12 @@ struct SettingsView: View {
                     Toggle(language.name, isOn: languageBinding(language.code))
                 }
             } header: {
-                Text("MangaDex: языки глав")
+                Text("Языки глав")
             } footer: {
-                Text("Если ничего не выбрано — показываются главы на всех языках.")
+                Text("Используется расширениями, которые поддерживают несколько языков (например MangaDex). Если ничего не выбрано — главы на всех языках.")
             }
 
-            Section("MangaDex") {
+            Section("Онлайн-источники") {
                 Toggle("Экономия трафика", isOn: $dataSaver)
                 Toggle("Показывать 18+", isOn: $showAdult)
             }

@@ -23,6 +23,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+      # Вшитые расширения (та же папка служит репозиторием: extensions/index.json)
+      - path: extensions
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: ZIPFoundation
     settings:

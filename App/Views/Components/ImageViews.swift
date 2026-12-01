@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Загружает картинку через ImagePipeline и отдаёт её в `content`.
 struct LoadedImage<Content: View, Placeholder: View>: View {
-    let url: URL?
+    let page: PageRef?
     let targetWidth: CGFloat
     let content: (UIImage) -> Content
     let placeholder: () -> Placeholder
@@ -12,10 +12,12 @@ struct LoadedImage<Content: View, Placeholder: View>: View {
     @State private var failed = false
     @State private var attempt = 0
 
-    init(url: URL?, targetWidth: CGFloat,
+    private var url: URL? { page?.url }
+
+    init(page: PageRef?, targetWidth: CGFloat,
          @ViewBuilder content: @escaping (UIImage) -> Content,
          @ViewBuilder placeholder: @escaping () -> Placeholder) {
-        self.url = url
+        self.page = page
         self.targetWidth = targetWidth
         self.content = content
         self.placeholder = placeholder
@@ -50,14 +52,15 @@ struct LoadedImage<Content: View, Placeholder: View>: View {
     }
 
     private func load() async {
-        guard let url else { return }
+        guard let page else { return }
+        let url = page.url
         if let cached = ImagePipeline.shared.cachedImage(for: url, targetWidth: targetWidth) {
             image = cached
             loadedKey = url.absoluteString
             return
         }
         do {
-            let loaded = try await ImagePipeline.shared.image(for: url, targetWidth: targetWidth)
+            let loaded = try await ImagePipeline.shared.image(for: page, targetWidth: targetWidth)
             image = loaded
             loadedKey = url.absoluteString
             failed = false
@@ -69,13 +72,14 @@ struct LoadedImage<Content: View, Placeholder: View>: View {
 
 struct CoverImage: View {
     let url: URL?
+    let sourceID: String
 
     var body: some View {
         Rectangle()
             .fill(Color.secondary.opacity(0.15))
             .aspectRatio(2 / 3, contentMode: .fit)
             .overlay {
-                LoadedImage(url: url, targetWidth: 400) { image in
+                LoadedImage(page: SourceRegistry.shared.imageRef(url, sourceID: sourceID), targetWidth: 400) { image in
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
@@ -90,10 +94,11 @@ struct CoverImage: View {
 struct MangaGridCell: View {
     let title: String
     let coverURL: URL?
+    let sourceID: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CoverImage(url: coverURL)
+            CoverImage(url: coverURL, sourceID: sourceID)
             Text(title)
                 .font(.caption)
                 .fontWeight(.medium)

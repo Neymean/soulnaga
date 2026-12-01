@@ -52,12 +52,12 @@ final class LocalSourceTests: XCTestCase {
         let chapters = try await source.chapters(for: manga)
         XCTAssertEqual(chapters.count, 1)
 
-        let pages = try await source.pages(for: try XCTUnwrap(chapters.first))
+        let pages = try await source.pages(for: try XCTUnwrap(chapters.first)).map(\.url)
         XCTAssertEqual(pages.count, 3)
         XCTAssertTrue(pages.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
 
         // Повторное открытие берёт страницы из кэша распаковки.
-        let again = try await source.pages(for: try XCTUnwrap(chapters.first))
+        let again = try await source.pages(for: try XCTUnwrap(chapters.first)).map(\.url)
         XCTAssertEqual(again, pages)
     }
 

@@ -1,0 +1,17 @@
+{
+  "name": "SoulNaga",
+  "extensions": [
+    {
+      "id": "mangadex",
+      "name": "MangaDex",
+      "version": 1,
+      "lang": "multi",
+      "type": "manga",
+      "nsfw": false,
+      "description": "Сканлейты от групп-переводчиков · mangadex.org",
+      "icon": "globe",
+      "script": "mangadex/source.js",
+      "imageHeaders": {}
+    }
+  ]
+}

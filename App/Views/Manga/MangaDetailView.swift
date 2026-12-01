@@ -112,7 +112,7 @@ struct MangaDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
-                CoverImage(url: summary.coverURL)
+                CoverImage(url: summary.coverURL, sourceID: source.id)
                     .frame(width: 110)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(summary.title)

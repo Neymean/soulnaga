@@ -25,7 +25,8 @@ final class ImagePipeline {
         cache.object(forKey: cacheKey(url, targetWidth))
     }
 
-    func image(for url: URL, targetWidth: CGFloat) async throws -> UIImage {
+    func image(for page: PageRef, targetWidth: CGFloat) async throws -> UIImage {
+        let url = page.url
         let key = cacheKey(url, targetWidth)
         if let cached = cache.object(forKey: key) { return cached }
 
@@ -33,7 +34,11 @@ final class ImagePipeline {
         if url.isFileURL {
             data = try Data(contentsOf: url)
         } else {
-            data = try await HTTPClient.shared.data(from: url)
+            var request = URLRequest(url: url)
+            for (field, value) in page.headers {
+                request.setValue(value, forHTTPHeaderField: field)
+            }
+            data = try await HTTPClient.shared.data(for: request)
         }
         try Task.checkCancellation()
 

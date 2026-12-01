@@ -1,0 +1,90 @@
+import Foundation
+
+/// Описание расширения (manifest.json / запись в index.json репозитория).
+struct ExtensionManifest: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let version: Int
+    let lang: String
+    /// "manga" (в будущем — "anime")
+    let type: String?
+    let nsfw: Bool?
+    let description: String?
+    /// SF Symbol для иконки
+    let icon: String?
+    /// Путь к скрипту относительно index.json
+    var script: String
+    /// Заголовки для загрузки картинок (например Referer)
+    let imageHeaders: [String: String]?
+
+    var isValidID: Bool {
+        !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isLetter || $0.isNumber || "._-".contains($0) }
+            && id.allSatisfy(\.isASCII)
+    }
+}
+
+/// index.json репозитория расширений.
+struct ExtensionRepository: Codable {
+    let name: String
+    let extensions: [ExtensionManifest]
+}
+
+struct AvailableExtension: Identifiable, Hashable {
+    let manifest: ExtensionManifest
+    let scriptURL: URL
+    let repositoryName: String
+
+    var id: String { "\(repositoryName)/\(manifest.id)" }
+}
+
+// MARK: - Ответы скриптов
+
+struct JSMangaItem: Decodable {
+    let id: String
+    let title: String
+    let cover: String?
+}
+
+struct JSBrowseResult: Decodable {
+    let items: [JSMangaItem]
+    let hasMore: Bool?
+}
+
+struct JSDetails: Decodable {
+    let title: String?
+    let cover: String?
+    let description: String?
+    let authors: [String]?
+    let status: String?
+    let tags: [String]?
+}
+
+struct JSChapter: Decodable {
+    let id: String
+    let number: Double?
+    let volume: String?
+    let title: String?
+    let lang: String?
+    let scanlator: String?
+    /// Unix time в миллисекундах
+    let date: Double?
+}
+
+/// Страница: либо строка-URL, либо { url, headers }.
+struct JSPage: Decodable {
+    let url: String
+    let headers: [String: String]?
+
+    private enum CodingKeys: String, CodingKey { case url, headers }
+
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer().decode(String.self) {
+            url = single
+            headers = nil
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        url = try c.decode(String.self, forKey: .url)
+        headers = try c.decodeIfPresent([String: String].self, forKey: .headers)
+    }
+}

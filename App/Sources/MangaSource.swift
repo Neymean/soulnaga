@@ -1,32 +1,72 @@
 import Foundation
+import Observation
 
-/// Любой источник манги: сайт с API, локальные файлы, в будущем — расширения.
+/// Ссылка на картинку страницы: URL и заголовки (например Referer).
+struct PageRef: Hashable {
+    let url: URL
+    var headers: [String: String] = [:]
+}
+
+/// Любой источник манги: локальные файлы или JS-расширение.
 protocol MangaSource: AnyObject {
     var id: String { get }
     var name: String { get }
     var subtitle: String { get }
     var iconSystemName: String { get }
+    /// Заголовки по умолчанию для картинок этого источника.
+    var imageHeaders: [String: String] { get }
 
     /// Каталог или поиск. `query == nil` — популярное. `page` начинается с 0.
     func browse(query: String?, page: Int) async throws -> SearchResult
     func details(for manga: MangaSummary) async throws -> MangaDetails
     /// Главы в порядке «новые сверху».
     func chapters(for manga: MangaSummary) async throws -> [Chapter]
-    /// URL страниц (https:// или file://) по порядку.
-    func pages(for chapter: Chapter) async throws -> [URL]
+    /// Страницы по порядку.
+    func pages(for chapter: Chapter) async throws -> [PageRef]
 }
 
+extension MangaSource {
+    var imageHeaders: [String: String] { [:] }
+}
+
+/// Список доступных источников: локальные файлы + установленные расширения.
+@Observable
 final class SourceRegistry {
     static let shared = SourceRegistry()
 
-    let sources: [any MangaSource]
+    private(set) var sources: [any MangaSource] = []
+    private(set) var loadErrors: [String: String] = [:]
 
     private init() {
-        sources = [LocalSource.shared, MangaDexSource()]
+        reload()
+    }
+
+    /// Пересоздаёт источники после установки/удаления расширений.
+    func reload() {
+        var list: [any MangaSource] = [LocalSource.shared]
+        var errors: [String: String] = [:]
+        let manager = ExtensionManager.shared
+
+        for manifest in manager.installed where (manifest.type ?? "manga") == "manga" {
+            do {
+                let script = try String(contentsOf: manager.scriptURL(for: manifest.id), encoding: .utf8)
+                list.append(try JSSource(manifest: manifest, script: script))
+            } catch {
+                errors[manifest.id] = error.localizedDescription
+            }
+        }
+        sources = list
+        loadErrors = errors
     }
 
     func source(id: String) -> (any MangaSource)? {
         sources.first { $0.id == id }
+    }
+
+    /// Картинка с заголовками источника (для обложек).
+    func imageRef(_ url: URL?, sourceID: String) -> PageRef? {
+        guard let url else { return nil }
+        return PageRef(url: url, headers: source(id: sourceID)?.imageHeaders ?? [:])
     }
 }
 

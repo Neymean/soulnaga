@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct BrowseView: View {
+    @State private var registry = SourceRegistry.shared
+
     var body: some View {
         List {
             Section {
-                ForEach(SourceRegistry.shared.sources, id: \.id) { source in
+                ForEach(registry.sources, id: \.id) { source in
                     NavigationLink(value: SourceRoute(sourceID: source.id)) {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
@@ -21,7 +23,15 @@ struct BrowseView: View {
             } header: {
                 Text("Источники")
             } footer: {
-                Text("Контент MangaDex загружают группы-переводчики. Поддержите их и официальные издания.")
+                Text("Онлайн-контент загружают группы-переводчики. Поддерживайте их и официальные издания.")
+            }
+
+            Section {
+                NavigationLink {
+                    ExtensionsView()
+                } label: {
+                    Label("Расширения", systemImage: "puzzlepiece.extension")
+                }
             }
         }
         .navigationTitle("Обзор")
@@ -45,7 +55,7 @@ struct SourceBrowseView: View {
             LazyVGrid(columns: mangaGridColumns, spacing: 16) {
                 ForEach(items) { manga in
                     NavigationLink(value: MangaRoute(sourceID: source.id, manga: manga)) {
-                        MangaGridCell(title: manga.title, coverURL: manga.coverURL)
+                        MangaGridCell(title: manga.title, coverURL: manga.coverURL, sourceID: source.id)
                     }
                     .buttonStyle(.plain)
                     .onAppear {

@@ -11,7 +11,7 @@ struct ReaderView: View {
     let chapters: [Chapter]
 
     @State private var index: Int
-    @State private var pages: [URL] = []
+    @State private var pages: [PageRef] = []
     /// 0..<pages.count — страницы, pages.count — экран «конец главы».
     @State private var page = 0
     @State private var jumpRequest: Int?
@@ -267,7 +267,7 @@ private struct TrailingIconLabelStyle: LabelStyle {
 // MARK: - Постраничный режим
 
 struct PagedReader: View {
-    let pages: [URL]
+    let pages: [PageRef]
     @Binding var page: Int
     let rtl: Bool
     let onTap: (CGFloat) -> Void
@@ -281,7 +281,7 @@ struct PagedReader: View {
             ForEach(displayOrder, id: \.self) { i in
                 Group {
                     if i < pages.count {
-                        LoadedImage(url: pages[i], targetWidth: readerPageWidth) { image in
+                        LoadedImage(page: pages[i], targetWidth: readerPageWidth) { image in
                             ZoomableImage(image: image, onTap: onTap)
                         } placeholder: {
                             ProgressView()
@@ -311,7 +311,7 @@ struct PagedReader: View {
 // MARK: - Лента (вебтун)
 
 struct VerticalReader: View {
-    let pages: [URL]
+    let pages: [PageRef]
     @Binding var page: Int
     let initialPage: Int
     @Binding var jumpRequest: Int?
@@ -323,7 +323,7 @@ struct VerticalReader: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(pages.indices, id: \.self) { i in
-                        LoadedImage(url: pages[i], targetWidth: readerPageWidth) { image in
+                        LoadedImage(page: pages[i], targetWidth: readerPageWidth) { image in
                             Image(uiImage: image)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
