@@ -1,0 +1,54 @@
+import Foundation
+
+enum ReaderMode: String, CaseIterable, Identifiable {
+    case paged
+    case vertical
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .paged: return "Постранично"
+        case .vertical: return "Лента (вебтун)"
+        }
+    }
+}
+
+enum AppSettings {
+    enum Key {
+        static let languages = "mangadex.languages"
+        static let dataSaver = "mangadex.dataSaver"
+        static let showAdult = "mangadex.showAdult"
+        static let readerMode = "reader.mode"
+        static let readerRTL = "reader.rtl"
+        static let librarySort = "library.sort"
+    }
+
+    static let defaultLanguages = "ru,en"
+
+    static let availableLanguages: [(code: String, name: String)] = [
+        ("ru", "Русский"),
+        ("en", "English"),
+        ("uk", "Українська"),
+        ("ja", "日本語"),
+        ("ko", "한국어"),
+        ("zh", "中文"),
+        ("es", "Español"),
+        ("pt-br", "Português (BR)"),
+        ("fr", "Français"),
+        ("de", "Deutsch"),
+    ]
+
+    private static var defaults: UserDefaults { .standard }
+
+    static func parseLanguages(_ raw: String) -> [String] {
+        raw.split(separator: ",").map { String($0) }.filter { !$0.isEmpty }
+    }
+
+    static var mangaDexLanguages: [String] {
+        parseLanguages(defaults.string(forKey: Key.languages) ?? defaultLanguages)
+    }
+
+    static var dataSaver: Bool { defaults.bool(forKey: Key.dataSaver) }
+    static var showAdult: Bool { defaults.bool(forKey: Key.showAdult) }
+}

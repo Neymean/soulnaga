@@ -1,0 +1,11 @@
+# Xcode-проект генерируется XcodeGen из project.yml
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+Payload/
+*.ipa
+*.xcresult
+.DS_Store
+App/Info.plist

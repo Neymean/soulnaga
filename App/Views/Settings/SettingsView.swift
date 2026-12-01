@@ -1,0 +1,82 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @AppStorage(AppSettings.Key.readerMode) private var readerMode = ReaderMode.paged.rawValue
+    @AppStorage(AppSettings.Key.readerRTL) private var rtl = false
+    @AppStorage(AppSettings.Key.languages) private var languagesRaw = AppSettings.defaultLanguages
+    @AppStorage(AppSettings.Key.dataSaver) private var dataSaver = false
+    @AppStorage(AppSettings.Key.showAdult) private var showAdult = false
+
+    @State private var cacheSize: Int = 0
+
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    var body: some View {
+        Form {
+            Section("Читалка") {
+                Picker("Режим по умолчанию", selection: $readerMode) {
+                    ForEach(ReaderMode.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Toggle("Справа налево (японская манга)", isOn: $rtl)
+            }
+
+            Section {
+                ForEach(AppSettings.availableLanguages, id: \.code) { language in
+                    Toggle(language.name, isOn: languageBinding(language.code))
+                }
+            } header: {
+                Text("MangaDex: языки глав")
+            } footer: {
+                Text("Если ничего не выбрано — показываются главы на всех языках.")
+            }
+
+            Section("MangaDex") {
+                Toggle("Экономия трафика", isOn: $dataSaver)
+                Toggle("Показывать 18+", isOn: $showAdult)
+            }
+
+            Section {
+                LabeledContent("Кэш изображений",
+                               value: ByteCountFormatter.string(fromByteCount: Int64(cacheSize), countStyle: .file))
+                Button("Очистить кэш", role: .destructive) {
+                    HTTPClient.shared.cache.removeAllCachedResponses()
+                    ImagePipeline.shared.clear()
+                    LocalSource.shared.clearExtractedCache()
+                    refreshCacheSize()
+                }
+            } header: {
+                Text("Хранилище")
+            }
+
+            Section {
+                LabeledContent("Версия", value: appVersion)
+                Link("MangaDex", destination: URL(string: "https://mangadex.org")!)
+            } header: {
+                Text("О приложении")
+            } footer: {
+                Text("SoulNaga — читалка манги. Онлайн-контент предоставляется MangaDex и группами-переводчиками; приложение не хранит и не распространяет его.")
+            }
+        }
+        .navigationTitle("Настройки")
+        .onAppear(perform: refreshCacheSize)
+    }
+
+    private func refreshCacheSize() {
+        cacheSize = HTTPClient.shared.cache.currentDiskUsage
+    }
+
+    private func languageBinding(_ code: String) -> Binding<Bool> {
+        Binding(
+            get: { AppSettings.parseLanguages(languagesRaw).contains(code) },
+            set: { enabled in
+                var codes = AppSettings.parseLanguages(languagesRaw).filter { $0 != code }
+                if enabled { codes.append(code) }
+                languagesRaw = codes.joined(separator: ",")
+            }
+        )
+    }
+}
