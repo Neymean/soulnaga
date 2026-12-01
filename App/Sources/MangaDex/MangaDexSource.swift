@@ -113,10 +113,10 @@ final class MangaDexSource: MangaSource {
     }
 
     static func title(of attributes: MangaDexDTO.MangaAttributes, languages: [String]) -> String {
-        // 1) основной заголовок на предпочитаемом языке
-        if let t = attributes.title.value(preferring: languages) { return t }
-        // 2) альтернативные названия на предпочитаемом языке (часто там лежит русское)
+        // Языки по приоритету: для каждого сначала основной заголовок,
+        // потом альтернативные (русское название обычно лежит в altTitles).
         for lang in languages {
+            if let t = attributes.title.value(preferring: [lang]) { return t }
             if let t = attributes.altTitles?.lazy.compactMap({ $0.value(preferring: [lang]) }).first {
                 return t
             }
