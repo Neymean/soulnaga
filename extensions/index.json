@@ -26,6 +26,18 @@
       "imageHeaders": {
         "Referer": "https://desu.uno/"
       }
+    },
+    {
+      "id": "aniliberty",
+      "name": "AniLiberty",
+      "version": 1,
+      "lang": "ru",
+      "type": "anime",
+      "nsfw": false,
+      "description": "Аниме в русской озвучке · aniliberty.top",
+      "icon": "play.tv",
+      "script": "aniliberty/source.js",
+      "imageHeaders": {}
     }
   ]
 }

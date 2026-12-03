@@ -39,7 +39,7 @@ struct BrowseView: View {
 }
 
 struct SourceBrowseView: View {
-    let source: any MangaSource
+    let source: any CatalogSource
 
     @State private var items: [MangaSummary] = []
     @State private var page = 0

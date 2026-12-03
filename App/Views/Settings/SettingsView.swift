@@ -6,6 +6,8 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Key.languages) private var languagesRaw = AppSettings.defaultLanguages
     @AppStorage(AppSettings.Key.dataSaver) private var dataSaver = false
     @AppStorage(AppSettings.Key.showAdult) private var showAdult = false
+    @AppStorage(AppSettings.Key.animeAutoNext) private var animeAutoNext = true
+    @AppStorage(AppSettings.Key.animeAutoSkip) private var animeAutoSkip = false
 
     @State private var cacheSize: Int = 0
 
@@ -22,6 +24,15 @@ struct SettingsView: View {
                     ForEach(ReaderMode.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 Toggle("Справа налево (японская манга)", isOn: $rtl)
+            }
+
+            Section {
+                Toggle("Автоматически следующая серия", isOn: $animeAutoNext)
+                Toggle("Пропускать опенинг сам", isOn: $animeAutoSkip)
+            } header: {
+                Text("Плеер")
+            } footer: {
+                Text("Опенинги пропускаются, если источник знает их тайминги (например AniLiberty).")
             }
 
             Section {

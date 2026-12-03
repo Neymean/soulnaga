@@ -6,7 +6,7 @@ struct ExtensionManifest: Codable, Hashable, Identifiable {
     let name: String
     let version: Int
     let lang: String
-    /// "manga" (в будущем — "anime")
+    /// "manga" или "anime"
     let type: String?
     let nsfw: Bool?
     let description: String?
@@ -86,5 +86,49 @@ struct JSPage: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         url = try c.decode(String.self, forKey: .url)
         headers = try c.decodeIfPresent([String: String].self, forKey: .headers)
+    }
+}
+
+// MARK: - Аниме
+
+struct JSEpisode: Decodable {
+    let id: String
+    let number: Double?
+    let title: String?
+    let thumbnail: String?
+    let duration: Double?
+    let date: Double?
+}
+
+struct JSStream: Decodable {
+    let url: String
+    let quality: String?
+    let headers: [String: String]?
+}
+
+struct JSSkip: Decodable {
+    let start: Double
+    let stop: Double
+}
+
+/// streams(): либо массив потоков, либо { streams, opening, ending }.
+struct JSStreamSet: Decodable {
+    let streams: [JSStream]
+    let opening: JSSkip?
+    let ending: JSSkip?
+
+    private enum CodingKeys: String, CodingKey { case streams, opening, ending }
+
+    init(from decoder: Decoder) throws {
+        if let list = try? decoder.singleValueContainer().decode([JSStream].self) {
+            streams = list
+            opening = nil
+            ending = nil
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        streams = try c.decode([JSStream].self, forKey: .streams)
+        opening = try c.decodeIfPresent(JSSkip.self, forKey: .opening)
+        ending = try c.decodeIfPresent(JSSkip.self, forKey: .ending)
     }
 }

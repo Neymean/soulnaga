@@ -7,8 +7,8 @@ struct PageRef: Hashable {
     var headers: [String: String] = [:]
 }
 
-/// Любой источник манги: локальные файлы или JS-расширение.
-protocol MangaSource: AnyObject {
+/// Общее для любого каталога (манга, аниме): поиск и карточка тайтла.
+protocol CatalogSource: AnyObject {
     var id: String { get }
     var name: String { get }
     var subtitle: String { get }
@@ -19,14 +19,25 @@ protocol MangaSource: AnyObject {
     /// Каталог или поиск. `query == nil` — популярное. `page` начинается с 0.
     func browse(query: String?, page: Int) async throws -> SearchResult
     func details(for manga: MangaSummary) async throws -> MangaDetails
+}
+
+extension CatalogSource {
+    var imageHeaders: [String: String] { [:] }
+}
+
+/// Источник манги: локальные файлы или JS-расширение.
+protocol MangaSource: CatalogSource {
     /// Главы в порядке «новые сверху».
     func chapters(for manga: MangaSummary) async throws -> [Chapter]
     /// Страницы по порядку.
     func pages(for chapter: Chapter) async throws -> [PageRef]
 }
 
-extension MangaSource {
-    var imageHeaders: [String: String] { [:] }
+/// Источник аниме (JS-расширение с type = "anime").
+protocol AnimeSource: CatalogSource {
+    /// Серии в любом порядке (экран сам отсортирует).
+    func episodes(for anime: MangaSummary) async throws -> [Episode]
+    func streams(for episode: Episode) async throws -> StreamSet
 }
 
 /// Список доступных источников: локальные файлы + установленные расширения.
@@ -35,6 +46,7 @@ final class SourceRegistry {
     static let shared = SourceRegistry()
 
     private(set) var sources: [any MangaSource] = []
+    private(set) var animeSources: [any AnimeSource] = []
     private(set) var loadErrors: [String: String] = [:]
 
     private init() {
@@ -44,18 +56,24 @@ final class SourceRegistry {
     /// Пересоздаёт источники после установки/удаления расширений.
     func reload() {
         var list: [any MangaSource] = [LocalSource.shared]
+        var anime: [any AnimeSource] = []
         var errors: [String: String] = [:]
         let manager = ExtensionManager.shared
 
-        for manifest in manager.installed where (manifest.type ?? "manga") == "manga" {
+        for manifest in manager.installed {
             do {
                 let script = try String(contentsOf: manager.scriptURL(for: manifest.id), encoding: .utf8)
-                list.append(try JSSource(manifest: manifest, script: script))
+                switch manifest.type ?? "manga" {
+                case "anime": anime.append(try JSAnimeSource(manifest: manifest, script: script))
+                case "manga": list.append(try JSSource(manifest: manifest, script: script))
+                default: errors[manifest.id] = "Неизвестный тип расширения: \(manifest.type ?? "")"
+                }
             } catch {
                 errors[manifest.id] = error.localizedDescription
             }
         }
         sources = list
+        animeSources = anime
         loadErrors = errors
     }
 
@@ -63,10 +81,18 @@ final class SourceRegistry {
         sources.first { $0.id == id }
     }
 
+    func animeSource(id: String) -> (any AnimeSource)? {
+        animeSources.first { $0.id == id }
+    }
+
+    func catalog(id: String) -> (any CatalogSource)? {
+        source(id: id) ?? animeSource(id: id)
+    }
+
     /// Картинка с заголовками источника (для обложек).
     func imageRef(_ url: URL?, sourceID: String) -> PageRef? {
         guard let url else { return nil }
-        return PageRef(url: url, headers: source(id: sourceID)?.imageHeaders ?? [:])
+        return PageRef(url: url, headers: catalog(id: sourceID)?.imageHeaders ?? [:])
     }
 }
 

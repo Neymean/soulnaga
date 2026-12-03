@@ -51,6 +51,33 @@ globalThis.source = {
 };
 ```
 
+### Аниме-расширение (`"type": "anime"`)
+
+`browse` и `details` — такие же, а вместо глав и страниц:
+
+```js
+globalThis.source = {
+  async browse({ query, page }) { /* … */ },
+  async details(anime) { /* … */ },
+  // anime = { id, title, cover }; порядок любой — приложение отсортирует по number
+  async episodes(anime) {
+    return [{ id, number: 1, title, thumbnail: 'https://…', duration: 1420 /* сек */, date: 1700000000000 }];
+  },
+  // episode = { id, animeId, number }
+  async streams(episode) {
+    return {
+      streams: [{ url: 'https://…/master.m3u8', quality: '1080p', headers: { Referer: '…' } }],
+      opening: { start: 5, stop: 95 },   // необязательно: кнопка «Пропустить опенинг»
+      ending: null,
+    };
+    // можно вернуть просто массив потоков
+  },
+};
+```
+
+Плеер — AVPlayer: HLS (`.m3u8`) и MP4. Страницы-встраивания (iframe-плееры) не подходят —
+скрипт должен достать прямую ссылку на поток.
+
 ## Что доступно скрипту
 
 | API | Описание |

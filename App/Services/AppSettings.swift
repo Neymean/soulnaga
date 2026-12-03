@@ -22,6 +22,9 @@ enum AppSettings {
         static let readerMode = "reader.mode"
         static let readerRTL = "reader.rtl"
         static let librarySort = "library.sort"
+        static let animeQuality = "anime.quality"
+        static let animeAutoNext = "anime.autoNext"
+        static let animeAutoSkip = "anime.autoSkipOpening"
     }
 
     static let defaultLanguages = "ru,en"
@@ -51,4 +54,14 @@ enum AppSettings {
 
     static var dataSaver: Bool { defaults.bool(forKey: Key.dataSaver) }
     static var showAdult: Bool { defaults.bool(forKey: Key.showAdult) }
+
+    /// Последнее выбранное качество видео («1080p», «720p»…).
+    static var animeQuality: String? {
+        get { defaults.string(forKey: Key.animeQuality) }
+        set { defaults.set(newValue, forKey: Key.animeQuality) }
+    }
+
+    /// По умолчанию включено.
+    static var animeAutoNext: Bool { defaults.object(forKey: Key.animeAutoNext) as? Bool ?? true }
+    static var animeAutoSkip: Bool { defaults.bool(forKey: Key.animeAutoSkip) }
 }

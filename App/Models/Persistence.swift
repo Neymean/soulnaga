@@ -111,3 +111,88 @@ enum ProgressStore {
         try? context.save()
     }
 }
+
+/// Прогресс просмотра одной серии.
+@Model
+final class WatchProgress {
+    @Attribute(.unique) var key: String
+    var sourceID: String
+    var animeID: String
+    var animeKey: String
+    var animeTitle: String
+    var coverURLString: String?
+    var episodeID: String
+    var episodeTitle: String
+    var episodeNumber: Double?
+    /// Позиция и длительность в секундах
+    var position: Double
+    var duration: Double
+    var isWatched: Bool
+    var updatedAt: Date
+
+    init(anime: MangaSummary, episode: Episode) {
+        key = episode.key
+        sourceID = anime.sourceID
+        animeID = anime.id
+        animeKey = anime.key
+        animeTitle = anime.title
+        coverURLString = anime.coverURL?.absoluteString
+        episodeID = episode.id
+        episodeTitle = episode.displayTitle
+        episodeNumber = episode.number
+        position = 0
+        duration = episode.duration ?? 0
+        isWatched = false
+        updatedAt = .now
+    }
+
+    var fraction: Double {
+        guard duration > 0 else { return 0 }
+        return min(max(position / duration, 0), 1)
+    }
+
+    var animeSummary: MangaSummary {
+        MangaSummary(id: animeID, sourceID: sourceID, title: animeTitle, coverURL: coverURLString.flatMap(URL.init(string:)))
+    }
+}
+
+enum WatchStore {
+    static func progress(forEpisodeKey key: String, in context: ModelContext) -> WatchProgress? {
+        let descriptor = FetchDescriptor<WatchProgress>(predicate: #Predicate { $0.key == key })
+        return try? context.fetch(descriptor).first
+    }
+
+    @discardableResult
+    static func upsert(anime: MangaSummary, episode: Episode, in context: ModelContext) -> WatchProgress {
+        if let existing = progress(forEpisodeKey: episode.key, in: context) { return existing }
+        let item = WatchProgress(anime: anime, episode: episode)
+        context.insert(item)
+        return item
+    }
+
+    /// Серия считается просмотренной после 90% или за 2 минуты до конца.
+    static func isFinished(position: Double, duration: Double) -> Bool {
+        guard duration > 0 else { return false }
+        return position / duration >= 0.9 || duration - position <= 120
+    }
+
+    static func save(position: Double, duration: Double, anime: MangaSummary, episode: Episode, in context: ModelContext) {
+        let item = upsert(anime: anime, episode: episode, in: context)
+        item.position = position
+        if duration > 0 { item.duration = duration }
+        if isFinished(position: position, duration: item.duration) { item.isWatched = true }
+        item.animeTitle = anime.title
+        if let cover = anime.coverURL { item.coverURLString = cover.absoluteString }
+        item.updatedAt = .now
+        ProgressStore.libraryItem(forMangaKey: anime.key, in: context)?.lastReadAt = .now
+        try? context.save()
+    }
+
+    static func setWatched(_ watched: Bool, anime: MangaSummary, episode: Episode, in context: ModelContext) {
+        let item = upsert(anime: anime, episode: episode, in: context)
+        item.isWatched = watched
+        if !watched { item.position = 0 }
+        item.updatedAt = .now
+        try? context.save()
+    }
+}

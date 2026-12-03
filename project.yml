@@ -58,6 +58,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         # Папка Documents приложения видна в «Файлах» (На iPhone → SoulNaga)
+        # Звук и «картинка в картинке» в фоне
+        UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
