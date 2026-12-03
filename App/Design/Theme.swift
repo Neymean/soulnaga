@@ -84,7 +84,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
-            .background(gradient.opacity(isEnabled ? 1 : 0.4), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(duration: 0.2), value: configuration.isPressed)
     }
@@ -231,7 +232,8 @@ struct EmptyStateView<Actions: View>: View {
         VStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .fill(gradient.opacity(0.18))
+                    .fill(gradient)
+                    .opacity(0.18)
                     .frame(width: 96, height: 96)
                 Image(systemName: systemImage)
                     .font(.system(size: 38, weight: .semibold))
