@@ -2,7 +2,8 @@
 // Каталог открыт всем, а видео API отдаёт только после входа в аккаунт Anime365
 // (в приложении: экран источника → кнопка «Войти»).
 
-const BASE = 'https://smotret-anime.ru';
+// Сайт переехал на .com: старый домен .ru отдаёт заглушку «Адрес сайта изменился» вместо картинок.
+const BASE = 'https://smotret-anime.com';
 const API = BASE + '/api';
 const PAGE_SIZE = 24;
 
@@ -14,8 +15,14 @@ function titleOf(s) {
   return t.ru || t.romaji || t.en || s.title || 'Без названия';
 }
 
+/** Старые ссылки smotret-anime.ru / anime365.ru → актуальный домен. */
+function fixHost(url) {
+  if (!url) return null;
+  return String(url).replace(/^https?:\/\/(www\.)?(smotret-anime\.ru|anime365\.ru)/, BASE);
+}
+
 function toItem(s) {
-  return { id: String(s.id), title: titleOf(s), cover: s.posterUrlSmall || s.posterUrl || null };
+  return { id: String(s.id), title: titleOf(s), cover: fixHost(s.posterUrlSmall || s.posterUrl) };
 }
 
 async function api(path) {
@@ -102,7 +109,7 @@ globalThis.source = {
 
     return {
       title: titleOf(s),
-      cover: s.posterUrl || s.posterUrlSmall || null,
+      cover: fixHost(s.posterUrl || s.posterUrlSmall),
       description: description.trim() || null,
       authors: [],
       status: s.isAiring ? 'ongoing' : 'completed',
@@ -151,7 +158,7 @@ globalThis.source = {
       streams,
       variants: sorted.map(t => ({ id: String(t.id), title: variantTitle(t) })),
       variant: String(chosen.id),
-      subtitles: chosen.typeKind === 'sub' ? (embed.subtitlesVttUrl || null) : null,
+      subtitles: chosen.typeKind === 'sub' ? fixHost(embed.subtitlesVttUrl) : null,
     };
   },
 };

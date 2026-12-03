@@ -80,7 +80,7 @@ final class Anime365ExtensionTests: XCTestCase {
         XCTAssertEqual(result.items.map(\.id), ["30414", "2400"])
         XCTAssertEqual(result.items[0].title, "Провожающая в последний путь Фрирен")
         XCTAssertEqual(result.items[1].title, "Hagane no Renkinjutsushi")
-        XCTAssertEqual(result.items[0].coverURL?.absoluteString, "https://smotret-anime.ru/posters/30414.small.jpg")
+        XCTAssertEqual(result.items[0].coverURL?.absoluteString, "https://smotret-anime.com/posters/30414.small.jpg")
         XCTAssertFalse(result.hasMore)
         let url = try XCTUnwrap(transport.requestedURLs.first?.removingPercentEncoding)
         XCTAssertTrue(url.contains("offset=24"), url)
@@ -132,7 +132,7 @@ final class Anime365ExtensionTests: XCTestCase {
         let set = try await source.streams(for: episode, variant: "5526683")
 
         XCTAssertEqual(set.variantID, "5526683")
-        XCTAssertEqual(set.subtitlesURL?.absoluteString, "https://smotret-anime.ru/translations/vtt/5526683")
+        XCTAssertEqual(set.subtitlesURL?.absoluteString, "https://smotret-anime.com/translations/vtt/5526683")
     }
 
     func testPreferredVariantIsRemembered() async throws {
@@ -165,7 +165,7 @@ final class Anime365ExtensionTests: XCTestCase {
         let index = try JSONDecoder().decode(ExtensionRepository.self, from: Data(contentsOf: url))
         let entry = try XCTUnwrap(index.extensions.first { $0.id == "anime365" })
         XCTAssertEqual(entry.type, "anime")
-        XCTAssertEqual(entry.loginURL, "https://smotret-anime.ru/users/login")
+        XCTAssertEqual(entry.loginURL, "https://smotret-anime.com/users/login")
     }
 }
 

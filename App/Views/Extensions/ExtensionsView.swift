@@ -85,6 +85,8 @@ struct ExtensionsView: View {
                 Text("Репозиторий — ссылка на index.json со списком расширений. Расширения выполняются в изолированной среде и имеют доступ только к сети. Ставьте их только из источников, которым доверяете.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .themedBackground()
         .navigationTitle("Расширения")
         .task { await manager.refreshAvailable() }
         .refreshable { await manager.refreshAvailable() }

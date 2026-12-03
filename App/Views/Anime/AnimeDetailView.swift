@@ -20,7 +20,6 @@ struct AnimeDetailView: View {
     @State private var episodes: [Episode] = []
     @State private var isLoading = true
     @State private var errorText: String?
-    @State private var descriptionExpanded = false
     @State private var newestFirst = false
     @State private var playerTarget: PlayerTarget?
 
@@ -46,32 +45,51 @@ struct AnimeDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                header.listRowSeparator(.hidden)
-            }
+            TitleHeader(summary: summary,
+                        kind: .anime,
+                        sourceName: source.name,
+                        meta: metaItems,
+                        primaryTitle: continueTitle,
+                        primaryEnabled: !episodes.isEmpty,
+                        primaryAction: continueWatching,
+                        inLibrary: inLibrary,
+                        toggleLibrary: toggleLibrary,
+                        description: details?.description.flatMap { $0.isEmpty ? nil : AttributedString($0) },
+                        tags: details?.tags ?? [])
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
             if let errorText {
-                Section {
-                    ErrorBanner(message: errorText) { Task { await load() } }
-                }
+                ErrorBanner(message: errorText) { Task { await load() } }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
 
             Section {
                 if isLoading && episodes.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
+                        .padding(.vertical, 20)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 } else if episodes.isEmpty && errorText == nil {
                     Text("Серий пока нет.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(displayed, id: \.element.id) { item in
                     Button {
                         playerTarget = PlayerTarget(index: item.offset)
                     } label: {
                         EpisodeRow(episode: item.element, progress: progressByEpisode[item.element.id],
-                                   sourceID: source.id)
+                                   sourceID: source.id,
+                                   isNext: !progress.isEmpty && continueIndex == item.offset)
                     }
                     .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     .swipeActions(edge: .trailing) {
                         let watched = progressByEpisode[item.element.id]?.isWatched == true
                         Button {
@@ -80,7 +98,7 @@ struct AnimeDetailView: View {
                             Label(watched ? "Не просмотрено" : "Просмотрено",
                                   systemImage: watched ? "eye.slash" : "eye")
                         }
-                        .tint(watched ? .gray : .blue)
+                        .tint(watched ? .gray : Theme.violet)
                     }
                     .contextMenu {
                         Button {
@@ -93,29 +111,31 @@ struct AnimeDetailView: View {
             } header: {
                 if !episodes.isEmpty {
                     HStack {
-                        Text("Серии: \(episodes.count)")
+                        Text("Серии")
+                            .font(.title3.bold())
+                            .foregroundStyle(.primary)
+                        Text("\(episodes.count)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Button {
                             withAnimation { newestFirst.toggle() }
                         } label: {
-                            Image(systemName: newestFirst ? "arrow.down" : "arrow.up")
+                            Label(newestFirst ? "С последней" : "С первой",
+                                  systemImage: "arrow.up.arrow.down")
+                                .font(.subheadline.weight(.semibold))
                         }
-                        .accessibilityLabel(newestFirst ? "Сначала новые" : "Сначала первые")
                     }
+                    .textCase(nil)
+                    .padding(.vertical, 6)
                 }
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .themedBackground()
         .navigationTitle(summary.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: toggleLibrary) {
-                    Image(systemName: inLibrary ? "heart.fill" : "heart")
-                }
-                .accessibilityLabel(inLibrary ? "Убрать из библиотеки" : "Добавить в библиотеку")
-            }
-        }
         .task { await load() }
         .refreshable { await load() }
         .fullScreenCover(item: $playerTarget) { target in
@@ -123,71 +143,16 @@ struct AnimeDetailView: View {
         }
     }
 
-    // MARK: - Header
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                CoverImage(url: summary.coverURL, sourceID: source.id)
-                    .frame(width: 110)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(summary.title)
-                        .font(.title3.bold())
-                        .lineLimit(4)
-                    if let status = details?.status, status != .unknown {
-                        Label(status == .ongoing ? "Онгоинг" : status.localized, systemImage: "clock")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !episodes.isEmpty {
-                        let watched = progress.filter(\.isWatched).count
-                        Label("Просмотрено \(watched) из \(episodes.count)", systemImage: "eye")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Label(source.name, systemImage: source.iconSystemName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            HStack {
-                Button(action: continueWatching) {
-                    Label(continueTitle, systemImage: "play.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(episodes.isEmpty)
-
-                Button(action: toggleLibrary) {
-                    Label(inLibrary ? "В библиотеке" : "В библиотеку",
-                          systemImage: inLibrary ? "checkmark" : "plus")
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let description = details?.description, !description.isEmpty {
-                Text(description)
-                    .font(.callout)
-                    .lineLimit(descriptionExpanded ? nil : 4)
-                    .onTapGesture { withAnimation { descriptionExpanded.toggle() } }
-            }
-
-            if let tags = details?.tags, !tags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(tags, id: \.self) { tag in
-                            Text(tag)
-                                .font(.caption)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                        }
-                    }
-                }
-            }
+    private var metaItems: [(icon: String, text: String)] {
+        var items: [(icon: String, text: String)] = []
+        if let status = details?.status, status != .unknown {
+            items.append(("clock", status == .ongoing ? "Онгоинг" : "Вышло"))
         }
-        .padding(.vertical, 4)
+        if !episodes.isEmpty {
+            let watched = progress.filter(\.isWatched).count
+            items.append(("eye", watched > 0 ? "\(watched) из \(episodes.count)" : "\(episodes.count) сер."))
+        }
+        return items
     }
 
     // MARK: - Логика
@@ -250,6 +215,7 @@ struct EpisodeRow: View {
     let episode: Episode
     let progress: WatchProgress?
     let sourceID: String
+    var isNext = false
 
     private var isWatched: Bool { progress?.isWatched == true }
 
@@ -260,48 +226,70 @@ struct EpisodeRow: View {
         return parts.joined(separator: " · ")
     }
 
+    private var numberText: String {
+        episode.number.map { Chapter.format($0) } ?? "•"
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack(alignment: .bottom) {
-                LoadedImage(page: SourceRegistry.shared.imageRef(episode.thumbnailURL, sourceID: sourceID),
-                            targetWidth: 120) { image in
-                    Image(uiImage: image).resizable().scaledToFill()
-                } placeholder: {
-                    Color.secondary.opacity(0.15)
+        HStack(spacing: 14) {
+            ZStack(alignment: .bottomLeading) {
+                if episode.thumbnailURL != nil {
+                    RemoteImage(url: episode.thumbnailURL, sourceID: sourceID, targetWidth: 260)
+                } else {
+                    LinearGradient(colors: [Theme.violet.opacity(0.55), Theme.accent.opacity(0.35)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay {
+                            Text(numberText)
+                                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.9))
+                        }
                 }
-                .frame(width: 120, height: 68)
-                .clipped()
+
+                Image(systemName: isWatched ? "checkmark.circle.fill" : "play.circle.fill")
+                    .font(.title3)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .black.opacity(0.45))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if let progress, !progress.isWatched, progress.fraction > 0.01 {
                     GeometryReader { geo in
-                        Rectangle()
-                            .fill(.tint)
-                            .frame(width: geo.size.width * progress.fraction, height: 3)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(.black.opacity(0.5))
+                            Rectangle().fill(Theme.animeGradient)
+                                .frame(width: geo.size.width * progress.fraction)
+                        }
                     }
-                    .frame(width: 120, height: 68)
+                    .frame(height: 4)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .frame(width: 128, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                if isNext {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Theme.animeGradient, lineWidth: 2)
+                }
+            }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(episode.displayTitle)
-                    .font(.body)
+                    .font(.subheadline.weight(isNext ? .bold : .semibold))
                     .lineLimit(2)
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if isNext {
+                    Text("Продолжить")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Theme.animeGradient)
+                }
             }
             Spacer(minLength: 0)
-            if isWatched {
-                Image(systemName: "checkmark")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
-        .opacity(isWatched ? 0.55 : 1)
+        .padding(.vertical, 2)
+        .opacity(isWatched ? 0.5 : 1)
         .contentShape(Rectangle())
     }
 }

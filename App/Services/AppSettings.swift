@@ -25,6 +25,8 @@ enum AppSettings {
         static let animeQuality = "anime.quality"
         static let animeAutoNext = "anime.autoNext"
         static let animeAutoSkip = "anime.autoSkipOpening"
+        static let appearance = "app.appearance"
+        static let recentSearches = "search.recent"
     }
 
     static let defaultLanguages = "ru,en"
@@ -72,6 +74,23 @@ enum AppSettings {
 
     static func setPreferredVariant(_ title: String?, sourceID: String) {
         defaults.set(title, forKey: "anime.variant.\(sourceID)")
+    }
+
+    /// Последние поисковые запросы (новые первыми, не больше 10).
+    static var recentSearches: [String] {
+        defaults.stringArray(forKey: Key.recentSearches) ?? []
+    }
+
+    static func addRecentSearch(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return }
+        var list = recentSearches.filter { $0.caseInsensitiveCompare(trimmed) != .orderedSame }
+        list.insert(trimmed, at: 0)
+        defaults.set(Array(list.prefix(10)), forKey: Key.recentSearches)
+    }
+
+    static func clearRecentSearches() {
+        defaults.removeObject(forKey: Key.recentSearches)
     }
 
     static var animeSubtitles: Bool { defaults.object(forKey: "anime.subtitles") as? Bool ?? true }

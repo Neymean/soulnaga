@@ -20,7 +20,7 @@ struct MangaDetailView: View {
     @State private var chapters: [Chapter] = []
     @State private var isLoading = true
     @State private var errorText: String?
-    @State private var descriptionExpanded = false
+    @State private var oldestFirst = false
     @State private var readerTarget: ReaderTarget?
 
     init(source: any MangaSource, manga: MangaSummary) {
@@ -41,32 +41,51 @@ struct MangaDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                header
-                    .listRowSeparator(.hidden)
-            }
+            TitleHeader(summary: summary,
+                        kind: .manga,
+                        sourceName: source.name,
+                        meta: metaItems,
+                        primaryTitle: continueTitle,
+                        primaryEnabled: !chapters.isEmpty,
+                        primaryAction: continueReading,
+                        inLibrary: inLibrary,
+                        toggleLibrary: toggleLibrary,
+                        description: details?.description.flatMap { $0.isEmpty ? nil : markdown($0) },
+                        tags: details?.tags ?? [])
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
             if let errorText {
-                Section {
-                    ErrorBanner(message: errorText) { Task { await load() } }
-                }
+                ErrorBanner(message: errorText) { Task { await load() } }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
 
             Section {
                 if isLoading && chapters.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
+                        .padding(.vertical, 20)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 } else if chapters.isEmpty && errorText == nil {
                     Text("Глав нет. Для MangaDex проверьте языки в настройках.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
                 }
-                ForEach(Array(chapters.enumerated()), id: \.element.id) { offset, chapter in
+                ForEach(displayedChapters) { chapter in
+                    let offset = chapters.firstIndex(where: { $0.id == chapter.id }) ?? 0
                     Button {
                         readerTarget = ReaderTarget(index: chapters.count - 1 - offset)
                     } label: {
-                        ChapterRow(chapter: chapter, progress: progressByChapter[chapter.id])
+                        ChapterRow(chapter: chapter, progress: progressByChapter[chapter.id],
+                                   isNext: !progress.isEmpty && nextChapterID == chapter.id)
                     }
                     .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparatorTint(Color.white.opacity(0.06))
                     .swipeActions(edge: .trailing) {
                         let isRead = progressByChapter[chapter.id]?.isRead == true
                         Button {
@@ -75,7 +94,7 @@ struct MangaDetailView: View {
                             Label(isRead ? "Не прочитано" : "Прочитано",
                                   systemImage: isRead ? "eye.slash" : "eye")
                         }
-                        .tint(isRead ? .gray : .blue)
+                        .tint(isRead ? .gray : Theme.accent)
                     }
                     .contextMenu {
                         Button {
@@ -86,20 +105,33 @@ struct MangaDetailView: View {
                     }
                 }
             } header: {
-                if !chapters.isEmpty { Text("Главы: \(chapters.count)") }
+                if !chapters.isEmpty {
+                    HStack {
+                        Text("Главы")
+                            .font(.title3.bold())
+                            .foregroundStyle(.primary)
+                        Text("\(chapters.count)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            withAnimation { oldestFirst.toggle() }
+                        } label: {
+                            Label(oldestFirst ? "С первой" : "С последней",
+                                  systemImage: "arrow.up.arrow.down")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    .textCase(nil)
+                    .padding(.vertical, 6)
+                }
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .themedBackground()
         .navigationTitle(summary.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: toggleLibrary) {
-                    Image(systemName: inLibrary ? "heart.fill" : "heart")
-                }
-                .accessibilityLabel(inLibrary ? "Убрать из библиотеки" : "Добавить в библиотеку")
-            }
-        }
         .task { await load() }
         .refreshable { await load() }
         .fullScreenCover(item: $readerTarget) { target in
@@ -107,70 +139,27 @@ struct MangaDetailView: View {
         }
     }
 
-    // MARK: - Header
+    private var displayedChapters: [Chapter] {
+        oldestFirst ? ascending : chapters
+    }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                CoverImage(url: summary.coverURL, sourceID: source.id)
-                    .frame(width: 110)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(summary.title)
-                        .font(.title3.bold())
-                        .lineLimit(4)
-                    if let authors = details?.authors, !authors.isEmpty {
-                        Text(authors.joined(separator: ", "))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let status = details?.status, status != .unknown {
-                        Label(status.localized, systemImage: "clock")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Label(source.name, systemImage: source.iconSystemName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+    private var nextChapterID: String? {
+        continueIndex.map { ascending[$0].id }
+    }
 
-            HStack {
-                Button(action: continueReading) {
-                    Label(continueTitle, systemImage: "book")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(chapters.isEmpty)
-
-                Button(action: toggleLibrary) {
-                    Label(inLibrary ? "В библиотеке" : "В библиотеку",
-                          systemImage: inLibrary ? "checkmark" : "plus")
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let description = details?.description, !description.isEmpty {
-                Text(markdown(description))
-                    .font(.callout)
-                    .lineLimit(descriptionExpanded ? nil : 4)
-                    .onTapGesture { withAnimation { descriptionExpanded.toggle() } }
-            }
-
-            if let tags = details?.tags, !tags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(tags, id: \.self) { tag in
-                            Text(tag)
-                                .font(.caption)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                        }
-                    }
-                }
-            }
+    private var metaItems: [(icon: String, text: String)] {
+        var items: [(icon: String, text: String)] = []
+        if let status = details?.status, status != .unknown {
+            items.append(("clock", status.localized))
         }
-        .padding(.vertical, 4)
+        if let authors = details?.authors, !authors.isEmpty {
+            items.append(("person", authors.prefix(2).joined(separator: ", ")))
+        }
+        if !chapters.isEmpty {
+            let read = progress.filter(\.isRead).count
+            if read > 0 { items.append(("checkmark", "Прочитано \(read) из \(chapters.count)")) }
+        }
+        return items
     }
 
     private func markdown(_ text: String) -> AttributedString {
@@ -241,6 +230,7 @@ struct MangaDetailView: View {
 struct ChapterRow: View {
     let chapter: Chapter
     let progress: ReadingProgress?
+    var isNext = false
 
     private var isRead: Bool { progress?.isRead == true }
 
@@ -255,10 +245,17 @@ struct ChapterRow: View {
     }
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(isNext ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(isRead ? Color.clear : Theme.accent.opacity(0.9)))
+                .frame(width: 8, height: 8)
+                .overlay {
+                    if isRead { Circle().strokeBorder(Color.secondary.opacity(0.5), lineWidth: 1) }
+                }
+
             VStack(alignment: .leading, spacing: 3) {
                 Text(chapter.displayTitle)
-                    .font(.body)
+                    .font(.body.weight(isNext ? .semibold : .regular))
                     .lineLimit(2)
                 if !subtitle.isEmpty {
                     Text(subtitle)
@@ -269,16 +266,20 @@ struct ChapterRow: View {
             }
             Spacer()
             if let progress, !progress.isRead, progress.pageCount > 0 {
-                Text("стр. \(progress.page + 1)/\(progress.pageCount)")
-                    .font(.caption)
+                Text("\(progress.page + 1)/\(progress.pageCount)")
+                    .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Theme.accent.opacity(0.15), in: Capsule())
             } else if isRead {
                 Image(systemName: "checkmark")
-                    .font(.caption)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.vertical, 4)
         .opacity(isRead ? 0.5 : 1)
         .contentShape(Rectangle())
     }

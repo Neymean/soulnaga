@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a0f45"/>
+      <stop offset="0.55" stop-color="#140a24"/>
+      <stop offset="1" stop-color="#0b0612"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.52" r="0.5">
+      <stop offset="0" stop-color="#ff4d7a" stop-opacity="0.55"/>
+      <stop offset="0.6" stop-color="#8f5cff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#8f5cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff4d7a"/>
+      <stop offset="1" stop-color="#ffa04d"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8f5cff"/>
+      <stop offset="1" stop-color="#5a2fd6"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <g transform="translate(512 520) scale(1.12) translate(-512 -540)">
+  <!-- задняя страница -->
+  <g transform="rotate(-12 512 540)" filter="url(#shadow)">
+    <rect x="292" y="250" width="380" height="520" rx="56" fill="url(#back)"/>
+    <rect x="340" y="320" width="200" height="22" rx="11" fill="#ffffff" opacity="0.35"/>
+    <rect x="340" y="366" width="260" height="22" rx="11" fill="#ffffff" opacity="0.25"/>
+    <rect x="340" y="412" width="150" height="22" rx="11" fill="#ffffff" opacity="0.25"/>
+  </g>
+
+  <!-- передняя страница -->
+  <g transform="rotate(7 512 540)" filter="url(#shadow)">
+    <rect x="352" y="282" width="390" height="530" rx="58" fill="url(#front)"/>
+    <rect x="352" y="282" width="390" height="530" rx="58" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="4"/>
+    <!-- play -->
+    <path d="M 490 452 Q 490 420 518 436 L 650 518 Q 676 534 650 550 L 518 632 Q 490 648 490 616 Z" fill="#ffffff"/>
+  </g>
+
+  </g>
+  <!-- искра -->
+  <path d="M 772 168 C 781 222 792 233 846 242 C 792 251 781 262 772 316 C 763 262 752 251 698 242 C 752 233 763 222 772 168 Z" fill="#ffffff"/>
+  <path d="M 222 772 C 227 802 233 808 263 813 C 233 818 227 824 222 854 C 217 824 211 818 181 813 C 211 808 217 802 222 772 Z" fill="#ffd27a" opacity="0.9"/>
+</svg>

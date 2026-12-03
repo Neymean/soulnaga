@@ -102,7 +102,34 @@ final class SourceRegistry {
     /// Картинка с заголовками источника (для обложек).
     func imageRef(_ url: URL?, sourceID: String) -> PageRef? {
         guard let url else { return nil }
-        return PageRef(url: url, headers: catalog(id: sourceID)?.imageHeaders ?? [:])
+        return PageRef(url: Self.migrateLegacyHost(url), headers: catalog(id: sourceID)?.imageHeaders ?? [:])
+    }
+
+    /// Сайты, которые переехали: старые ссылки на обложки из библиотеки и истории
+    /// перенаправляем на новый домен.
+    static let legacyHosts: [String: String] = [
+        "smotret-anime.ru": "smotret-anime.com",
+        "anime365.ru": "smotret-anime.com",
+    ]
+
+    static func migrateLegacyHost(_ url: URL) -> URL {
+        guard let host = url.host, let newHost = legacyHosts[host],
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.host = newHost
+        return components.url ?? url
+    }
+
+    /// Все источники одного вида.
+    func catalogs(of kind: ContentKind) -> [any CatalogSource] {
+        switch kind {
+        case .manga: return sources.map { $0 as any CatalogSource }
+        case .anime: return animeSources.map { $0 as any CatalogSource }
+        }
+    }
+
+    /// Вид контента источника (для библиотеки и истории).
+    func kind(ofSourceID id: String) -> ContentKind {
+        animeSource(id: id) != nil ? .anime : .manga
     }
 }
 
