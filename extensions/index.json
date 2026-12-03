@@ -38,6 +38,19 @@
       "icon": "play.tv",
       "script": "aniliberty/source.js",
       "imageHeaders": {}
+    },
+    {
+      "id": "anime365",
+      "name": "Anime365",
+      "version": 1,
+      "lang": "ru",
+      "type": "anime",
+      "nsfw": false,
+      "description": "Огромная база: озвучки и субтитры · smotret-anime.ru (нужен аккаунт)",
+      "icon": "film.stack",
+      "script": "anime365/source.js",
+      "imageHeaders": {},
+      "loginURL": "https://smotret-anime.ru/users/login"
     }
   ]
 }

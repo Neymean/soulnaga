@@ -22,6 +22,18 @@ final class PlayerModel {
     private(set) var isBuffering = true
     private(set) var isLoadingStreams = false
     private(set) var errorText: String?
+    /// Субтитры выбранного варианта и их видимость
+    private(set) var subtitleCues: [SubtitleCue] = []
+    private(set) var subtitlesEnabled = AppSettings.animeSubtitles
+
+    func toggleSubtitles() {
+        subtitlesEnabled.toggle()
+        AppSettings.setAnimeSubtitles(subtitlesEnabled)
+    }
+    var currentSubtitle: String? {
+        guard subtitlesEnabled, !subtitleCues.isEmpty else { return nil }
+        return WebVTT.text(at: currentTime, in: subtitleCues)
+    }
     /// Показывать «Следующая серия через N» в конце.
     private(set) var autoNextCountdown: Int?
 
@@ -36,6 +48,7 @@ final class PlayerModel {
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
     @ObservationIgnored private var lastSavedAt = Date.distantPast
     @ObservationIgnored private var skippedOpeningFor: String?
+    @ObservationIgnored private var subtitlesTask: Task<Void, Never>?
 
     var episode: Episode { episodes[index] }
     var hasNext: Bool { index + 1 < episodes.count }
@@ -83,6 +96,7 @@ final class PlayerModel {
         saveProgress(force: true)
         loadTask?.cancel()
         countdownTask?.cancel()
+        subtitlesTask?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
         UIApplication.shared.isIdleTimerDisabled = false
@@ -91,7 +105,7 @@ final class PlayerModel {
 
     // MARK: - Загрузка
 
-    func load(index newIndex: Int, quality: String?, resumeAt: Double? = nil) {
+    func load(index newIndex: Int, quality: String?, resumeAt: Double? = nil, variant: String? = nil) {
         guard episodes.indices.contains(newIndex) else { return }
         if newIndex != index { saveProgress(force: true) }
         index = newIndex
@@ -103,14 +117,17 @@ final class PlayerModel {
         currentTime = 0
         duration = episode.duration ?? 0
         player.pause()
+        subtitlesTask?.cancel()
+        subtitleCues = []
 
         let episode = self.episode
         loadTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                let set = try await self.source.streams(for: episode)
+                let set = try await self.source.streams(for: episode, variant: variant)
                 guard !Task.isCancelled, self.episode.id == episode.id else { return }
                 self.streamSet = set
+                self.loadSubtitles(set.subtitlesURL)
                 guard let stream = set.preferred(quality) else { throw AnimeError.noStreams }
                 let start = resumeAt ?? self.resumePosition(for: episode)
                 self.play(stream, at: start)
@@ -124,7 +141,24 @@ final class PlayerModel {
     }
 
     func retry() {
-        load(index: index, quality: currentStream?.quality ?? AppSettings.animeQuality, resumeAt: currentTime > 0 ? currentTime : nil)
+        load(index: index, quality: currentStream?.quality ?? AppSettings.animeQuality,
+             resumeAt: currentTime > 0 ? currentTime : nil, variant: streamSet?.variantID)
+    }
+
+    /// Смена озвучки/субтитров: запоминаем выбор для следующих серий и продолжаем с того же места.
+    func selectVariant(_ variant: StreamVariant) {
+        guard variant.id != streamSet?.variantID else { return }
+        AppSettings.setPreferredVariant(variant.title, sourceID: source.id)
+        load(index: index, quality: currentStream?.quality, resumeAt: currentTime, variant: variant.id)
+    }
+
+    private func loadSubtitles(_ url: URL?) {
+        guard let url else { return }
+        subtitlesTask = Task { @MainActor [weak self] in
+            guard let data = try? await HTTPClient.shared.data(from: url), !Task.isCancelled else { return }
+            let text = String(decoding: data, as: UTF8.self)
+            self?.subtitleCues = WebVTT.parse(text)
+        }
     }
 
     private func resumePosition(for episode: Episode) -> Double {

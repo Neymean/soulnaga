@@ -16,6 +16,8 @@ struct ExtensionManifest: Codable, Hashable, Identifiable {
     var script: String
     /// Заголовки для загрузки картинок (например Referer)
     let imageHeaders: [String: String]?
+    /// Страница входа на сайт: приложение откроет её во встроенном браузере и сохранит cookie.
+    var loginURL: String? = nil
 
     var isValidID: Bool {
         !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isLetter || $0.isNumber || "._-".contains($0) }
@@ -106,6 +108,11 @@ struct JSStream: Decodable {
     let headers: [String: String]?
 }
 
+struct JSVariant: Decodable {
+    let id: String
+    let title: String
+}
+
 struct JSSkip: Decodable {
     let start: Double
     let stop: Double
@@ -116,8 +123,13 @@ struct JSStreamSet: Decodable {
     let streams: [JSStream]
     let opening: JSSkip?
     let ending: JSSkip?
+    /// Варианты (озвучки/субтитры) и выбранный
+    var variants: [JSVariant]? = nil
+    var variant: String? = nil
+    /// WebVTT-субтитры для выбранного варианта
+    var subtitles: String? = nil
 
-    private enum CodingKeys: String, CodingKey { case streams, opening, ending }
+    private enum CodingKeys: String, CodingKey { case streams, opening, ending, variants, variant, subtitles }
 
     init(from decoder: Decoder) throws {
         if let list = try? decoder.singleValueContainer().decode([JSStream].self) {
@@ -130,5 +142,8 @@ struct JSStreamSet: Decodable {
         streams = try c.decode([JSStream].self, forKey: .streams)
         opening = try c.decodeIfPresent(JSSkip.self, forKey: .opening)
         ending = try c.decodeIfPresent(JSSkip.self, forKey: .ending)
+        variants = try c.decodeIfPresent([JSVariant].self, forKey: .variants)
+        variant = try c.decodeIfPresent(String.self, forKey: .variant)
+        subtitles = try c.decodeIfPresent(String.self, forKey: .subtitles)
     }
 }

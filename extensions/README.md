@@ -71,6 +71,11 @@ globalThis.source = {
       ending: null,
     };
     // можно вернуть просто массив потоков
+    // необязательно — выбор озвучки/субтитров в плеере:
+    //   variants: [{ id, title }], variant: 'id выбранного',
+    //   subtitles: 'https://…/subs.vtt'   (WebVTT, приложение рисует их само)
+    // при смене озвучки придёт episode.variant = id; episode.preferredVariant — название,
+    // выбранное пользователем раньше (чтобы следующие серии шли с той же командой)
   },
 };
 ```
@@ -92,6 +97,7 @@ globalThis.source = {
 | `html.parse(htmlString)` | Документ с методами `select` / `selectFirst` |
 | `sleep(ms)` | Пауза (для ограничения частоты запросов) |
 | `buildQuery({ a: 1, 'b[]': ['x', 'y'] })` | Собирает строку запроса `a=1&b%5B%5D=x&b%5B%5D=y` |
+| `loginURL` в манифесте | Страница входа: в приложении появится кнопка «Войти», cookie подставляются в запросы автоматически |
 | `env` | Настройки пользователя: `languages`, `showAdult`, `dataSaver`, `appVersion` |
 | `console.log(...)` | Пишет в лог Xcode |
 

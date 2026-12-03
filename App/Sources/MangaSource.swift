@@ -15,6 +15,8 @@ protocol CatalogSource: AnyObject {
     var iconSystemName: String { get }
     /// Заголовки по умолчанию для картинок этого источника.
     var imageHeaders: [String: String] { get }
+    /// Страница входа на сайт (если источнику нужен аккаунт).
+    var loginURL: URL? { get }
 
     /// Каталог или поиск. `query == nil` — популярное. `page` начинается с 0.
     func browse(query: String?, page: Int) async throws -> SearchResult
@@ -23,6 +25,7 @@ protocol CatalogSource: AnyObject {
 
 extension CatalogSource {
     var imageHeaders: [String: String] { [:] }
+    var loginURL: URL? { nil }
 }
 
 /// Источник манги: локальные файлы или JS-расширение.
@@ -37,7 +40,14 @@ protocol MangaSource: CatalogSource {
 protocol AnimeSource: CatalogSource {
     /// Серии в любом порядке (экран сам отсортирует).
     func episodes(for anime: MangaSummary) async throws -> [Episode]
-    func streams(for episode: Episode) async throws -> StreamSet
+    /// `variant` — id озвучки/субтитров из `StreamSet.variants`; nil — на выбор источника.
+    func streams(for episode: Episode, variant: String?) async throws -> StreamSet
+}
+
+extension AnimeSource {
+    func streams(for episode: Episode) async throws -> StreamSet {
+        try await streams(for: episode, variant: nil)
+    }
 }
 
 /// Список доступных источников: локальные файлы + установленные расширения.

@@ -64,4 +64,16 @@ enum AppSettings {
     /// По умолчанию включено.
     static var animeAutoNext: Bool { defaults.object(forKey: Key.animeAutoNext) as? Bool ?? true }
     static var animeAutoSkip: Bool { defaults.bool(forKey: Key.animeAutoSkip) }
+
+    /// Название последней выбранной озвучки для источника — чтобы следующие серии шли с ней же.
+    static func preferredVariant(sourceID: String) -> String? {
+        defaults.string(forKey: "anime.variant.\(sourceID)")
+    }
+
+    static func setPreferredVariant(_ title: String?, sourceID: String) {
+        defaults.set(title, forKey: "anime.variant.\(sourceID)")
+    }
+
+    static var animeSubtitles: Bool { defaults.object(forKey: "anime.subtitles") as? Bool ?? true }
+    static func setAnimeSubtitles(_ on: Bool) { defaults.set(on, forKey: "anime.subtitles") }
 }

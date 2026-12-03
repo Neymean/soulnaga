@@ -11,6 +11,7 @@ final class JSSource: MangaSource {
     var subtitle: String { manifest.description ?? "Расширение · v\(manifest.version)" }
     var iconSystemName: String { manifest.icon ?? "puzzlepiece.extension" }
     var imageHeaders: [String: String] { manifest.imageHeaders ?? [:] }
+    var loginURL: URL? { manifest.loginURL.flatMap(URL.init(string:)) }
 
     init(manifest: ExtensionManifest,
          script: String,

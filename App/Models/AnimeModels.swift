@@ -48,10 +48,21 @@ struct SkipRange: Hashable {
     func contains(_ time: Double) -> Bool { time >= start && time < stop - 1 }
 }
 
+/// Озвучка или субтитры от конкретной команды.
+struct StreamVariant: Identifiable, Hashable {
+    let id: String
+    let title: String
+}
+
 struct StreamSet: Hashable {
     var streams: [VideoStream]
     var opening: SkipRange?
     var ending: SkipRange?
+    var variants: [StreamVariant] = []
+    var variantID: String?
+    var subtitlesURL: URL?
+
+    var currentVariant: StreamVariant? { variants.first { $0.id == variantID } }
 
     /// Поток нужного качества или лучший доступный.
     func preferred(_ quality: String?) -> VideoStream? {

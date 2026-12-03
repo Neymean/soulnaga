@@ -36,6 +36,10 @@ struct PlayerView: View {
                     .allowsHitTesting(false)
             }
 
+            if let subtitle = model.currentSubtitle, model.errorText == nil {
+                SubtitleOverlay(text: subtitle, raised: controlsVisible)
+            }
+
             if let error = model.errorText {
                 errorView(error)
             } else if controlsVisible {
@@ -89,7 +93,7 @@ struct PlayerView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 2) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.title3.weight(.semibold))
@@ -114,6 +118,18 @@ struct PlayerView: View {
             }
             .accessibilityLabel("Список серий")
 
+            if let variants = model.streamSet?.variants, variants.count > 1 {
+                variantMenu(variants)
+            }
+
+            if model.streamSet?.subtitlesURL != nil {
+                Button { model.toggleSubtitles() } label: {
+                    Image(systemName: model.subtitlesEnabled ? "captions.bubble.fill" : "captions.bubble")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(model.subtitlesEnabled ? "Скрыть субтитры" : "Показать субтитры")
+            }
+
             qualityMenu
 
             if AVPictureInPictureController.isPictureInPictureSupported() {
@@ -127,6 +143,26 @@ struct PlayerView: View {
             AirPlayButton()
                 .frame(width: 44, height: 44)
         }
+    }
+
+    private func variantMenu(_ variants: [StreamVariant]) -> some View {
+        Menu {
+            ForEach(variants) { variant in
+                Button {
+                    model.selectVariant(variant)
+                } label: {
+                    if variant.id == model.streamSet?.variantID {
+                        Label(variant.title, systemImage: "checkmark")
+                    } else {
+                        Text(variant.title)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "waveform")
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Озвучка и субтитры")
     }
 
     private var qualityMenu: some View {
@@ -323,6 +359,29 @@ struct PlayerView: View {
             guard !Task.isCancelled, model.isPlaying, scrubValue == nil else { return }
             withAnimation { controlsVisible = false }
         }
+    }
+}
+
+private struct SubtitleOverlay: View {
+    let text: String
+    let raised: Bool
+
+    var body: some View {
+        VStack {
+            Spacer()
+            Text(text)
+                .font(.system(size: 18, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .shadow(color: .black, radius: 2)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 24)
+                .padding(.bottom, raised ? 100 : 28)
+        }
+        .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.2), value: raised)
     }
 }
 

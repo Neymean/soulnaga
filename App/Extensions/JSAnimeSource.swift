@@ -12,6 +12,7 @@ final class JSAnimeSource: AnimeSource {
     var subtitle: String { manifest.description ?? "Расширение · v\(manifest.version)" }
     var iconSystemName: String { manifest.icon ?? "play.tv" }
     var imageHeaders: [String: String] { manifest.imageHeaders ?? [:] }
+    var loginURL: URL? { manifest.loginURL.flatMap(URL.init(string:)) }
 
     init(manifest: ExtensionManifest,
          script: String,
@@ -72,11 +73,13 @@ final class JSAnimeSource: AnimeSource {
         return Episode.sortedAscending(episodes)
     }
 
-    func streams(for episode: Episode) async throws -> StreamSet {
+    func streams(for episode: Episode, variant: String?) async throws -> StreamSet {
         let set: JSStreamSet = try await call("streams", [
             "id": episode.id,
             "animeId": episode.animeID,
             "number": episode.number ?? NSNull(),
+            "variant": variant ?? NSNull(),
+            "preferredVariant": AppSettings.preferredVariant(sourceID: id) ?? NSNull(),
         ])
         let streams = set.streams.compactMap { s -> VideoStream? in
             guard let url = URL(string: s.url) else { return nil }
@@ -87,7 +90,14 @@ final class JSAnimeSource: AnimeSource {
             guard let skip, skip.stop > skip.start else { return nil }
             return SkipRange(start: skip.start, stop: skip.stop)
         }
-        return StreamSet(streams: streams, opening: range(set.opening), ending: range(set.ending))
+        return StreamSet(
+            streams: streams,
+            opening: range(set.opening),
+            ending: range(set.ending),
+            variants: (set.variants ?? []).map { StreamVariant(id: $0.id, title: $0.title) },
+            variantID: set.variant,
+            subtitlesURL: set.subtitles.flatMap(URL.init(string:))
+        )
     }
 }
 

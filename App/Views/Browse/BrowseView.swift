@@ -49,6 +49,8 @@ struct SourceBrowseView: View {
     @State private var query = ""
     @State private var activeQuery = ""
     @State private var generation = 0
+    @State private var showLogin = false
+    @State private var loggedIn = false
 
     var body: some View {
         ScrollView {
@@ -87,6 +89,40 @@ struct SourceBrowseView: View {
         }
         .task(id: activeQuery) { await reload() }
         .refreshable { await reload() }
+        .toolbar {
+            if let loginURL = source.loginURL {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showLogin = true
+                        } label: {
+                            Label(loggedIn ? "Открыть сайт / сменить аккаунт" : "Войти", systemImage: "person.crop.circle")
+                        }
+                        if loggedIn {
+                            Button(role: .destructive) {
+                                Task {
+                                    await CookieSync.clear(for: loginURL)
+                                    loggedIn = false
+                                }
+                            } label: {
+                                Label("Выйти", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: loggedIn ? "person.crop.circle.fill.badge.checkmark" : "person.crop.circle")
+                    }
+                    .accessibilityLabel("Аккаунт")
+                }
+            }
+        }
+        .onAppear { loggedIn = source.loginURL.map(CookieSync.hasCookies(for:)) ?? false }
+        .sheet(isPresented: $showLogin, onDismiss: {
+            loggedIn = source.loginURL.map(CookieSync.hasCookies(for:)) ?? false
+        }) {
+            if let loginURL = source.loginURL {
+                WebLoginView(title: source.name, url: loginURL)
+            }
+        }
     }
 
     private var emptyHint: String {
