@@ -33,9 +33,15 @@ struct DiscoverView: View {
 
                 if let featured {
                     FeaturedCarousel(items: featured.items, source: featured.source, kind: kind)
+                        .id(featured.source.id)
                 } else if onlineSources.isEmpty {
                     noSources
-                } else {
+                } else if onlineSources.contains(where: {
+                    switch store.state(for: $0.id) {
+                    case .idle, .loading: true
+                    case .loaded, .failed: false
+                    }
+                }) {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(Theme.surface)
                         .frame(height: 236)
@@ -200,32 +206,51 @@ private struct FeaturedCarousel: View {
     let source: any CatalogSource
     let kind: ContentKind
 
-    @State private var selection = 0
+    @State private var selection: String?
+    @ScaledMetric(relativeTo: .title3) private var cardHeight: CGFloat = 216
 
     var body: some View {
-        VStack(spacing: 10) {
-            TabView(selection: $selection) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    NavigationLink(value: MangaRoute(sourceID: source.id, manga: item)) {
-                        FeaturedCard(item: item, sourceName: source.name, kind: kind)
-                    }
-                    .buttonStyle(PressableStyle())
-                    .padding(.horizontal, 16)
-                    .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 236)
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Популярное")
 
-            HStack(spacing: 6) {
-                ForEach(items.indices, id: \.self) { index in
-                    Capsule()
-                        .fill(index == selection ? AnyShapeStyle(kind.gradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
-                        .frame(width: index == selection ? 18 : 6, height: 6)
+            if items.count == 1, let item = items.first {
+                card(for: item)
+            } else {
+                TabView(selection: $selection) {
+                    ForEach(items) { item in
+                        card(for: item)
+                            .tag(Optional(item.id))
+                    }
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: cardHeight)
+
+                HStack(spacing: 6) {
+                    ForEach(items) { item in
+                        let isSelected = item.id == selection
+                        Capsule()
+                            .fill(isSelected ? AnyShapeStyle(kind.gradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
+                            .frame(width: isSelected ? 18 : 6, height: 6)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+                .animation(.spring(duration: 0.3), value: selection)
             }
-            .animation(.spring(duration: 0.3), value: selection)
         }
+        .onChange(of: items.map(\.id), initial: true) { _, ids in
+            if let selection, ids.contains(selection) { return }
+            selection = ids.first
+        }
+    }
+
+    private func card(for item: MangaSummary) -> some View {
+        NavigationLink(value: MangaRoute(sourceID: source.id, manga: item)) {
+            FeaturedCard(item: item, sourceName: source.name, kind: kind)
+                .frame(height: cardHeight)
+        }
+        .buttonStyle(PressableStyle())
+        .padding(.horizontal, 16)
     }
 }
 
@@ -235,41 +260,48 @@ private struct FeaturedCard: View {
     let kind: ContentKind
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            RemoteImage(url: item.coverURL, sourceID: item.sourceID, targetWidth: 400)
-                .blur(radius: 24)
-                .scaleEffect(1.3)
-                .overlay(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.75)],
-                                        startPoint: .top, endPoint: .bottom))
-                .clipped()
+        GeometryReader { geometry in
+            HStack(alignment: .center, spacing: 14) {
+                CoverImage(url: item.coverURL, sourceID: item.sourceID, cornerRadius: 10)
+                    .frame(width: min(120, geometry.size.width * 0.32))
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                    .accessibilityHidden(true)
 
-            HStack(alignment: .bottom, spacing: 16) {
-                CoverImage(url: item.coverURL, sourceID: item.sourceID, title: item.title, cornerRadius: 10)
-                    .frame(width: 128)
-                    .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(sourceName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Chip(text: "Популярное · \(sourceName)", prominent: true)
                     Text(item.title)
                         .font(.title3.bold())
-                        .foregroundStyle(.white)
                         .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                    HStack(spacing: 6) {
-                        Image(systemName: kind == .manga ? "book.fill" : "play.fill")
-                        Text(kind == .manga ? "Читать" : "Смотреть")
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.white, in: Capsule())
+                        .layoutPriority(1)
+
+                    Label("Открыть", systemImage: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(18)
+            .padding(16)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .frame(height: 236)
+        .background {
+            Rectangle()
+                .fill(kind.gradient)
+                .overlay {
+                    RemoteImage(url: item.coverURL, sourceID: item.sourceID)
+                        .blur(radius: 18)
+                }
+                .overlay {
+                    LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.85)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .accessibilityHidden(true)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
